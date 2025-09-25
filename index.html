@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TC Bank - Monopoly</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 10px; background: white; color: black; font-size: 16px; }
+        .logo { width: 150px; height: auto; margin: 0 auto 15px; display: block; }
+        input, select, button { margin: 5px; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; width: 100%; box-sizing: border-box; }
+        button { background: #fff; cursor: pointer; transition: background 0.3s; }
+        button:hover, button:focus { background: #e0e0e0; outline: none; }
+        #transferBtn { background: white; }
+        #transferBtn.processing { background: red; color: white; }
+        #transferBtn.success { background: green; color: white; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 5px; margin: 2px 0; font-size: 14px; }
+        .positive { color: green; }
+        .negative { color: red; }
+        .balance { font-size: 1.2em; font-weight: bold; }
+        #dashboard { max-width: 90%; margin: 0 auto; }
+        .hidden { display: none; }
+        #loggedPlayers { margin-top: 10px; }
+        .error { color: red; font-size: 14px; }
+        .version { font-size: 12px; text-align: center; color: #666; }
+        #langBtn { margin-top: 10px; width: auto; }
+
+        @media (max-width: 480px) {
+            .logo { width: 120px; }
+            input, select, button { padding: 8px; font-size: 14px; }
+            #dashboard { max-width: 100%; }
+            li { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <img src="logo.png" alt="TC Bank Logo" class="logo"> <!-- Substitua 'logo.png' pelo caminho correto do arquivo enviado -->
+    <div id="login">
+        <h1>TC Bank - Monopoly</h1>
+        <label>Escolha seu slot (1-10):</label>
+        <select id="playerSlot">
+            <option value="1">Jogador 1</option>
+            <option value="2">Jogador 2</option>
+            <option value="3">Jogador 3</option>
+            <option value="4">Jogador 4</option>
+            <option value="5">Jogador 5</option>
+            <option value="6">Jogador 6</option>
+            <option value="7">Jogador 7</option>
+            <option value="8">Jogador 8</option>
+            <option value="9">Jogador 9</option>
+            <option value="10">Jogador 10</option>
+        </select>
+        <input id="playerName" placeholder="Seu nome">
+        <input id="playerPassword" type="password" placeholder="Senha">
+        <button onclick="setName()">Definir Nome</button>
+        <p>Ou entre como <button onclick="loginAdmin()">TC Bank (Admin)</button></p>
+        <div id="adminPanel" class="hidden">
+            <h3>Jogadores Logados:</h3>
+            <ul id="loggedPlayers"></ul>
+        </div>
+        <p id="errorMsg" class="error"></p>
+    </div>
+    <div id="dashboard" class="hidden">
+        <h2>Olá, <span id="userName"></span> (Slot <span id="slot"></span>)</h2>
+        <p class="balance">Saldo: TC$ <span id="balance">0</span></p>
+        <button onclick="updateData()">Atualizar</button>
+        <h3>Últimas Operações:</h3>
+        <ul id="operations"></ul>
+        <h3>Transferência:</h3>
+        <select id="recipient"></select>
+        <input id="amount" type="number" min="1" placeholder="Valor">
+        <label><input type="checkbox" id="toAll"> Para todos (exceto admin)</label>
+        <button id="transferBtn" onclick="transfer()">Transferir</button>
+        <div id="clearDiv" class="hidden"><button onclick="clearGame()">Limpar Partida (Admin)</button></div>
+        <button id="langBtn" onclick="toggleLanguage()">Idioma: PT-BR/ES-AR</button>
+    </div>
+    <p class="version">TCBANK v1.1</p>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzeNiGgu54xTjtcf9_9mqfSkOmH8VqM6GBHkG6-dJxfKgbNjdcNoy5N6xK76_hchKpq/exec';
+        let currentUser = '';
+        let currentSlot = '';
+        let lang = 'pt';
+
+        const translations = {
+            pt: {
+                title: 'TC Bank - Monopoly',
+                slotLabel: 'Escolha seu slot (1-10):',
+                namePlaceholder: 'Seu nome',
+                passwordPlaceholder: 'Senha',
+                setNameBtn: 'Definir Nome',
+                adminLogin: 'Ou entre como ',
+                adminText: 'TC Bank (Admin)',
+                loggedPlayers: 'Jogadores Logados:',
+                hello: 'Olá, ',
+                balance: 'Saldo: TC$ ',
+                updateBtn: 'Atualizar',
+                operations: 'Últimas Operações:',
+                transferTitle: 'Transferência:',
+                recipientPlaceholder: 'Para quem',
+                amountPlaceholder: 'Valor',
+                toAllLabel: ' Para todos (exceto admin)',
+                transferBtn: 'Transferir',
+                clearBtn: 'Limpar Partida (Admin)',
+                langBtn: 'Idioma: PT-BR/ES-AR',
+                noBalance: 'SEM SALDO DISPONIVEL',
+                transferOk: 'Transferência ok!',
+                clearConfirm: 'Limpar tudo?',
+                clearSuccess: 'Partida reiniciada!',
+                slotPrefix: 'Jogador '
+            },
+            es: {
+                title: 'TC Bank - Monopoly',
+                slotLabel: 'Elige tu slot (1-10):',
+                namePlaceholder: 'Tu nombre',
+                passwordPlaceholder: 'Contraseña',
+                setNameBtn: 'Definir Nombre',
+                adminLogin: 'O ingresa como ',
+                adminText: 'TC Bank (Admin)',
+                loggedPlayers: 'Jugadores Conectados:',
+                hello: 'Hola, ',
+                balance: 'Saldo: TC$ ',
+                updateBtn: 'Actualizar',
+                operations: 'Últimas Operaciones:',
+                transferTitle: 'Transferencia:',
+                recipientPlaceholder: 'Para quién',
+                amountPlaceholder: 'Valor',
+                toAllLabel: ' Para todos (excepto admin)',
+                transferBtn: 'Transferir',
+                clearBtn: 'Limpiar Partida (Admin)',
+                langBtn: 'Idioma: PT-BR/ES-AR',
+                noBalance: 'SIN SALDO DISPONIBLE',
+                transferOk: '¡Transferencia exitosa!',
+                clearConfirm: '¿Limpiar todo?',
+                clearSuccess: '¡Partida reiniciada!',
+                slotPrefix: 'Jugador '
+            }
+        };
+
+        function updateLanguage() {
+            const t = translations[lang];
+            document.querySelector('h1').textContent = t.title;
+            document.querySelector('label').textContent = t.slotLabel;
+            document.getElementById('playerName').placeholder = t.namePlaceholder;
+            document.getElementById('playerPassword').placeholder = t.passwordPlaceholder;
+            document.querySelector('button[onclick="setName()"]').textContent = t.setNameBtn;
+            document.querySelector('p').innerHTML = t.adminLogin + '<button onclick="loginAdmin()">' + t.adminText + '</button>';
+            document.querySelector('#adminPanel h3').textContent = t.loggedPlayers;
+            document.querySelector('#dashboard h2').innerHTML = t.hello + '<span id="userName"></span> (Slot <span id="slot"></span>)';
+            document.getElementById('balance').textContent = t.balance;
+            document.querySelector('button[onclick="updateData()"]').textContent = t.updateBtn;
+            document.querySelector('#operations + h3').textContent = t.operations;
+            document.querySelector('#transferTitle').textContent = t.transferTitle;
+            document.getElementById('recipient').placeholder = t.recipientPlaceholder;
+            document.getElementById('amount').placeholder = t.amountPlaceholder;
+            document.querySelector('label').textContent = t.toAllLabel;
+            document.getElementById('transferBtn').textContent = t.transferBtn;
+            document.getElementById('clearDiv button').textContent = t.clearBtn;
+            document.getElementById('langBtn').textContent = t.langBtn;
+        }
+
+        async function fetchData() {
+            try {
+                console.log('Tentando fetch de:', SCRIPT_URL);
+                const response = await fetch(SCRIPT_URL);
+                if (!response.ok) {
+                    throw new Error(`Erro na resposta do servidor: ${response.status} - ${response.statusText}`);
+                }
+                const data = await response.json();
+                console.log('Fetch bem-sucedido:', data);
+                return data;
+            } catch (error) {
+                console.error('Fetch error:', error.message);
+                document.getElementById('errorMsg').textContent = `Erro: Falha ao conectar ao servidor. Verifique a URL ou rede. Detalhes: ${error.message}`;
+                return null;
+            }
+        }
+
+        async function postData(action, params) {
+            try {
+                console.log('Tentando post para:', SCRIPT_URL, 'com ação:', action, 'parâmetros:', params);
+                const formData = new FormData();
+                Object.keys(params).forEach(key => formData.append(key, params[key]));
+                formData.append('action', action);
+                const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                if (!response.ok) {
+                    throw new Error(`Erro na requisição POST: ${response.status} - ${response.statusText}`);
+                }
+                const data = await response.json();
+                console.log('Post bem-sucedido:', data);
+                return data;
+            } catch (error) {
+                console.error('Post error:', error.message);
+                document.getElementById('errorMsg').textContent = `Erro: Falha ao processar a ação. Verifique a URL ou permissões. Detalhes: ${error.message}`;
+                return { success: false };
+            }
+        }
+
+        window.setName = async () => {
+            const slot = document.getElementById('playerSlot').value;
+            const name = document.getElementById('playerName').value.trim();
+            const password = document.getElementById('playerPassword').value.trim();
+            if (!name || !password) return alert(translations[lang].noBalance);
+            const res = await postData('updateName', { playerNum: slot, name, password });
+            if (res.success) {
+                currentUser = name;
+                currentSlot = slot;
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                document.getElementById('userName').textContent = name;
+                document.getElementById('slot').textContent = slot;
+                updateData();
+            } else {
+                alert(res.error || 'Erro ao definir nome');
+            }
+        };
+
+        window.loginAdmin = async () => {
+            currentUser = 'TC Bank';
+            const password = prompt(translations[lang].passwordPlaceholder);
+            if (!password) return;
+            const res = await postData('updateName', { playerNum: 11, name: 'TC Bank', password });
+            if (res.success) {
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                document.getElementById('userName').textContent = 'TC Bank';
+                document.getElementById('clearDiv').classList.remove('hidden');
+                document.getElementById('adminPanel').classList.remove('hidden');
+                updateData();
+                const data = await fetchData();
+                if (data) {
+                    const loggedList = document.getElementById('loggedPlayers');
+                    loggedList.innerHTML = '';
+                    data.players.forEach(p => {
+                        if (p.name) {
+                            const li = document.createElement('li');
+                            li.textContent = p.name;
+                            loggedList.appendChild(li);
+                        }
+                    });
+                }
+            } else {
+                alert(res.error || 'Senha incorreta para Admin');
+            }
+        };
+
+        window.updateData = async () => {
+            const data = await fetchData();
+            if (!data) return;
+            const slotNum = parseInt(currentSlot);
+            const player = data.players.find(p => p.number === slotNum);
+            document.getElementById('balance').textContent = (player ? player.balance : 0).toLocaleString('pt-BR');
+
+            const select = document.getElementById('recipient');
+            select.innerHTML = '';
+            if (currentUser === 'TC Bank') {
+                data.players.forEach(p => {
+                    if (p.name) {
+                        const opt = document.createElement('option');
+                        opt.value = p.name;
+                        opt.text = p.name;
+                        select.add(opt);
+                    }
+                });
+            } else {
+                const optAdmin = document.createElement('option');
+                optAdmin.value = 'TC Bank';
+                optAdmin.text = 'TC Bank';
+                select.add(optAdmin);
+                data.players.forEach(p => {
+                    if (p.name && p.number !== slotNum) {
+                        const opt = document.createElement('option');
+                        opt.value = p.name;
+                        opt.text = p.name;
+                        select.add(opt);
+                    }
+                });
+            }
+
+            const opsList = document.getElementById('operations');
+            opsList.innerHTML = '';
+            const playerOps = data.operations.filter(op => op[6] === currentUser).slice(-10).reverse();
+            playerOps.forEach(op => {
+                const date = new Date(op[0]);
+                const formattedDate = `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getFullYear()} - ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                const li = document.createElement('li');
+                li.textContent = `${formattedDate} - ${op[2]} - ${op[3]} - ${op[4]}`;
+                li.className = op[5] === '+' ? 'positive' : 'negative';
+                opsList.appendChild(li);
+            });
+
+            if (currentUser === 'TC Bank') {
+                const loggedList = document.getElementById('loggedPlayers');
+                loggedList.innerHTML = '';
+                data.players.forEach(p => {
+                    if (p.name) {
+                        const li = document.createElement('li');
+                        li.textContent = p.name;
+                        loggedList.appendChild(li);
+                    }
+                });
+            }
+            document.getElementById('transferBtn').classList.remove('processing', 'success');
+        };
+
+        window.transfer = async () => {
+            const to = document.getElementById('recipient').value;
+            const amount = document.getElementById('amount').value;
+            const toAll = document.getElementById('toAll').checked;
+            if (!amount || parseInt(amount) <= 0) return alert(translations[lang].noBalance);
+            if (currentUser === 'TC Bank' && !toAll && !document.getElementById('recipient').options.length) {
+                return alert('Nenhum jogador logado para transferência');
+            }
+            document.getElementById('transferBtn').classList.remove('success');
+            document.getElementById('transferBtn').classList.add('processing');
+            const res = await postData('transfer', { from: currentUser, to, amount, isToAll: toAll });
+            if (res.success) {
+                document.getElementById('amount').value = '';
+                document.getElementById('toAll').checked = false;
+                document.getElementById('transferBtn').classList.remove('processing');
+                document.getElementById('transferBtn').classList.add('success');
+                updateData();
+                setTimeout(() => alert(translations[lang].transferOk), 100);
+            } else {
+                document.getElementById('transferBtn').classList.remove('processing');
+                alert(res.error || translations[lang].noBalance);
+            }
+        };
+
+        window.clearGame = async () => {
+            if (confirm(translations[lang].clearConfirm)) {
+                const res = await postData('clear', { user: 'TC Bank' });
+                if (res.success) {
+                    updateData();
+                    alert(translations[lang].clearSuccess);
+                }
+            }
+        };
+
+        window.toggleLanguage = () => {
+            lang = lang === 'pt' ? 'es' : 'pt';
+            updateLanguage();
+            updateData();
+        };
+
+        for (let i = 1; i <= 10; i++) {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.text = translations[lang].slotPrefix + i;
+            document.getElementById('playerSlot').add(opt);
+        }
+        updateLanguage();
+        updateData();
+    </script>
